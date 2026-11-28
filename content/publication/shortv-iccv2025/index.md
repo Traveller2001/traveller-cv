@@ -35,7 +35,7 @@ featured: true
 # - name: Custom Link
 #   url: http://example.org
 url_pdf: 'https://arxiv.org/pdf/2504.00502v2' # Link to your PDF
-# url_code: '' # Link to your code
+url_code: 'https://github.com/icip-cas/ShortX'
 # url_dataset: ''
 # url_poster: ''
 # url_project: ''

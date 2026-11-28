@@ -16,7 +16,7 @@ marketing:
   seo:
     site_type: Person
     local_business_type: ''
-    org_name: 'Institute of Software Chinese Academy of Sciences'
+    org_name: 'Institute of Software, Chinese Academy of Sciences'
     description: 'Qingyu Zhang (张清宇), master''s student at the Chinese Information Processing Laboratory, Institute of Software, Chinese Academy of Sciences. Research on LLM agents for reliable multi-turn conversation and on efficient large language models.'
     twitter: ''
   analytics:
@@ -35,7 +35,7 @@ header:
     enable: true
     align: r
     show_logo: true
-    show_language: true
+    show_language: false
     show_day_night: true
     show_search: false
     highlight_active_link: true
@@ -69,7 +69,7 @@ features:
   privacy_pack:
     enable: false
   repository:
-    url: 'https://github.com/traveller2001/isqingyuzhang.github.io'
+    url: 'https://github.com/Traveller2001/traveller-cv'
     content_dir: content
     branch: main
   avatar:

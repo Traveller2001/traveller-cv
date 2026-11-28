@@ -9,8 +9,8 @@ title: Qingyu Zhang
 first_name: Qingyu
 last_name: Zhang
 
-# Chinese name, set vertically beside the portrait on the homepage (delete to hide)
-name_zh: 张清宇
+# Chinese name, set vertically beside the portrait on the homepage (uncomment to show)
+# name_zh: 张清宇
 
 # Status emoji
 status:
@@ -103,8 +103,8 @@ social:
   #   label: Follow me on Twitter
   #   display:
   #     header: true
-  - icon: graduation-cap # Alternatively, use `google-scholar` icon from `ai` icon pack
-    icon_pack: fas
+  - icon: google-scholar
+    icon_pack: ai
     link: https://scholar.google.com/citations?user=uuki79cAAAAJ&hl=en
   - icon: github
     icon_pack: fab

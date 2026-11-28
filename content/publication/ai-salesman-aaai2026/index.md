@@ -47,7 +47,7 @@ image:
 #   url: http://example.org
 url_pdf: 'https://arxiv.org/pdf/2511.12133' # Link to your PDF
 # url_code: '' # Link to your code
-# url_dataset: ''
+url_dataset: 'https://huggingface.co/datasets/ICIP/TeleSalesCorpus'
 # url_poster: ''
 # url_project: ''
 # url_slides: ''

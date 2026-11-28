@@ -1,16 +1,342 @@
 <script>
-// The theme's hover dropdown races with Bootstrap's click handler.
-// Keep this menu click-operated so it also works with touch and keyboard.
-document.querySelectorAll('.theme-dropdown').forEach(function (menu) {
+// Convert theme dropdown (Light/Dark/Automatic) into a clean one-click Light <-> Dark toggle.
+// Keeps the native hidden links in DOM so wowchemy.js binds localStorage + syntax highlighting cleanly.
+(function () {
+  var menu = document.querySelector('.theme-dropdown');
+  if (!menu) return;
   menu.classList.remove('dropdown');
-});
+  var trigger = menu.querySelector(':scope > .nav-link');
+  if (!trigger) return;
+  trigger.removeAttribute('data-toggle');
+  trigger.removeAttribute('aria-haspopup');
 
-// Give the navbar a hairline only once the page has scrolled under it.
+  var syncIcon = function () {
+    var isDark = document.body.classList.contains('dark');
+    var icon = trigger.querySelector('i');
+    if (icon) {
+      icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+    trigger.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    trigger.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+  };
+
+  syncIcon();
+  new MutationObserver(syncIcon).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  trigger.addEventListener('click', function (e) {
+    e.preventDefault();
+    var target = document.body.classList.contains('dark')
+      ? menu.querySelector('.js-set-theme-light')
+      : menu.querySelector('.js-set-theme-dark');
+    if (target) target.click();
+    syncIcon();
+  });
+})();
+
+// Helper: copy text with Clipboard API + fallback
+function qzCopyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise(function (resolve, reject) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy') ? resolve() : reject();
+    } catch (e) {
+      reject(e);
+    } finally {
+      document.body.removeChild(ta);
+    }
+  });
+}
+
+// 1. Navbar scrolled hairline + subtle reading progress bar
 (function () {
   var nav = document.getElementById('navbar-main');
   if (!nav) return;
-  var update = function () { nav.classList.toggle('is-scrolled', window.scrollY > 8); };
+
+  var bar = document.createElement('div');
+  bar.className = 'qz-scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  nav.appendChild(bar);
+
+  var update = function () {
+    var y = window.scrollY || 0;
+    nav.classList.toggle('is-scrolled', y > 8);
+    var docH = document.documentElement.scrollHeight - window.innerHeight;
+    var pct = docH > 0 ? Math.min(100, Math.max(0, (y / docH) * 100)) : 0;
+    bar.style.transform = 'scaleX(' + (pct / 100).toFixed(4) + ')';
+  };
   update();
   window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update, { passive: true });
+})();
+
+// 1b. Precision Scroll Spy for navbar active underline
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#navbar-main .navbar-nav .nav-link[href*="#"]'));
+  if (!links.length) return;
+  var items = links.map(function (link) {
+    var hash = (link.getAttribute('href') || '').split('#')[1];
+    var sec = hash ? document.getElementById(hash) : null;
+    return sec ? { link: link, sec: sec } : null;
+  }).filter(Boolean);
+  if (!items.length) return;
+
+  var setActive = function (activeLink) {
+    items.forEach(function (it) {
+      it.link.classList.toggle('active', it.link === activeLink);
+    });
+  };
+
+  var onScroll = function () {
+    var scrollPos = (window.scrollY || 0) + 140;
+    var atBottom = (window.innerHeight + (window.scrollY || 0)) >= (document.documentElement.scrollHeight - 24);
+    if (atBottom) {
+      setActive(items[items.length - 1].link);
+      return;
+    }
+    var current = items[0].link;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].sec.offsetTop <= scrollPos) {
+        current = items[i].link;
+      }
+    }
+    setActive(current);
+  };
+
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+})();
+
+// 1c. Fast native smooth scroll for navbar tabs & back-to-top (overrides Wowchemy's slow 800ms jQuery animate)
+(function () {
+  var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('#navbar-main .navbar-nav a.nav-link, a.footer-top-link');
+    if (!link) return;
+    var href = link.getAttribute('href') || '';
+    if (href === '#top') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+      return;
+    }
+    var hash = link.hash;
+    if (!hash || link.pathname !== window.location.pathname) return;
+    var target = document.querySelector(hash);
+    if (!target) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    var nav = document.getElementById('navbar-main');
+    var navH = nav ? nav.getBoundingClientRect().height : 0;
+    var top = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - navH - 8));
+    window.scrollTo({ top: top, behavior: prefersReduced ? 'auto' : 'smooth' });
+
+    if (history.replaceState) {
+      history.replaceState(null, '', hash);
+    }
+    var collapse = document.querySelector('#navbar-content.show');
+    if (collapse && window.jQuery) {
+      window.jQuery(collapse).collapse('hide');
+    }
+  }, true);
+})();
+
+// 2. Quiet Publications Filter Bar (auto-counted from rendered .paper items)
+(function () {
+  var pubCol = document.querySelector('#publications .section-heading + .col-12');
+  if (!pubCol) return;
+  var papers = Array.prototype.slice.call(pubCol.querySelectorAll(':scope > .paper'));
+  if (papers.length < 2) return;
+
+  var filters = [
+    { key: 'all', label: 'All', match: function () { return true; } },
+    { key: 'first', label: 'First / Co-first', match: function (el) { return el.dataset.firstAuthor === 'true'; } },
+    { key: 'efficiency', label: 'Efficiency & Long Context', match: function (el) { return (el.dataset.topics || '').indexOf('efficiency') !== -1; } },
+    { key: 'agents', label: 'Agents & Alignment', match: function (el) { return (el.dataset.topics || '').indexOf('agents') !== -1; } }
+  ];
+
+  var nav = document.createElement('div');
+  nav.className = 'pub-filter-bar';
+  nav.setAttribute('role', 'tablist');
+  nav.setAttribute('aria-label', 'Filter publications');
+
+  filters.forEach(function (f, idx) {
+    var count = papers.filter(f.match).length;
+    if (f.key !== 'all' && count === 0) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pub-filter-btn' + (idx === 0 ? ' is-active' : '');
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+    btn.innerHTML = f.label + '<span class="pub-filter-count">' + count + '</span>';
+    btn.addEventListener('click', function () {
+      nav.querySelectorAll('.pub-filter-btn').forEach(function (b) {
+        b.classList.remove('is-active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-selected', 'true');
+      papers.forEach(function (p) {
+        var visible = f.match(p);
+        p.classList.toggle('is-filtered-out', !visible);
+      });
+    });
+    nav.appendChild(btn);
+  });
+
+  pubCol.insertBefore(nav, pubCol.firstChild);
+})();
+
+// 3. Inline TL;DR toggle on publications
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.js-tldr-toggle');
+  if (!btn) return;
+  var body = btn.closest('.paper-body');
+  if (!body) return;
+  var tldr = body.querySelector('.paper-tldr');
+  if (!tldr) return;
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+  btn.classList.toggle('is-open', !open);
+  tldr.hidden = open;
+});
+
+// 4. One-click BibTeX copy (with caching)
+(function () {
+  var bibCache = {};
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.js-copy-bib');
+    if (!btn) return;
+    var url = btn.getAttribute('data-bib-url');
+    if (!url) return;
+
+    var label = btn.querySelector('span');
+    var icon = btn.querySelector('i');
+    var origText = label ? label.textContent : 'BibTeX';
+    var origIcon = icon ? icon.className : '';
+
+    var getBib = bibCache[url]
+      ? Promise.resolve(bibCache[url])
+      : fetch(url).then(function (r) { return r.text(); }).then(function (t) { bibCache[url] = t.trim(); return bibCache[url]; });
+
+    getBib.then(function (bib) {
+      return qzCopyText(bib);
+    }).then(function () {
+      btn.classList.add('is-copied');
+      if (label) label.textContent = 'Copied';
+      if (icon) icon.className = 'btn-icon fas fa-check';
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(function () {
+        btn.classList.remove('is-copied');
+        if (label) label.textContent = origText;
+        if (icon) icon.className = origIcon;
+      }, 1800);
+    }).catch(function () {});
+  });
+})();
+
+// 5. Editorial Figure Lightbox (click any publication figure to inspect full-res)
+(function () {
+  var overlay = null;
+  var imgEl = null;
+  var venueEl = null;
+  var titleEl = null;
+  var lastTrigger = null;
+
+  function ensureLightbox() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.className = 'qz-lightbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Figure preview');
+    overlay.hidden = true;
+    overlay.innerHTML =
+      '<div class="qz-lightbox-backdrop"></div>' +
+      '<div class="qz-lightbox-dialog">' +
+        '<button type="button" class="qz-lightbox-close" aria-label="Close figure preview"><i class="fas fa-times" aria-hidden="true"></i></button>' +
+        '<div class="qz-lightbox-plate"><img alt=""></div>' +
+        '<div class="qz-lightbox-caption"><span class="qz-lightbox-venue"></span><p class="qz-lightbox-title"></p></div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    imgEl = overlay.querySelector('img');
+    venueEl = overlay.querySelector('.qz-lightbox-venue');
+    titleEl = overlay.querySelector('.qz-lightbox-title');
+
+    overlay.querySelector('.qz-lightbox-backdrop').addEventListener('click', close);
+    overlay.querySelector('.qz-lightbox-close').addEventListener('click', close);
+  }
+
+  function open(trigger) {
+    ensureLightbox();
+    lastTrigger = trigger;
+    imgEl.src = trigger.getAttribute('data-full') || '';
+    imgEl.alt = trigger.getAttribute('data-title') || '';
+    venueEl.textContent = trigger.getAttribute('data-venue') || '';
+    titleEl.textContent = trigger.getAttribute('data-title') || '';
+    overlay.hidden = false;
+    requestAnimationFrame(function () { overlay.classList.add('is-open'); });
+    document.body.style.overflow = 'hidden';
+    overlay.querySelector('.qz-lightbox-close').focus();
+  }
+
+  function close() {
+    if (!overlay || overlay.hidden) return;
+    overlay.classList.remove('is-open');
+    document.body.style.overflow = '';
+    setTimeout(function () {
+      if (overlay && !overlay.classList.contains('is-open')) {
+        overlay.hidden = true;
+        imgEl.removeAttribute('src');
+      }
+    }, 180);
+    if (lastTrigger) { lastTrigger.focus(); lastTrigger = null; }
+  }
+
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest('.js-figure-lightbox');
+    if (trigger) open(trigger);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') close();
+  });
+})();
+
+// 6. One-click email copy in Contact section
+(function () {
+  var emailWrap = document.querySelector('#contact #person-email');
+  if (!emailWrap) return;
+  var emailLink = emailWrap.querySelector('a');
+  if (!emailLink) return;
+  var email = emailLink.textContent.trim();
+
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'contact-copy-btn';
+  btn.setAttribute('aria-label', 'Copy email address');
+  btn.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span>';
+  btn.addEventListener('click', function () {
+    qzCopyText(email).then(function () {
+      btn.classList.add('is-copied');
+      btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i><span>Copied</span>';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function () {
+        btn.classList.remove('is-copied');
+        btn.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span>';
+      }, 1800);
+    }).catch(function () {});
+  });
+  emailWrap.appendChild(btn);
 })();
 </script>

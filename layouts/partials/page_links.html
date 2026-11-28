@@ -39,6 +39,12 @@
         data-filename="{{ .RelPermalink }}">
   <i class="btn-icon fas fa-quote-right" aria-hidden="true"></i>{{ i18n "btn_cite" }}
 </a>
+<button type="button" class="{{ $btn }} js-copy-bib"
+        data-bib-url="{{ .RelPermalink }}"
+        title="Copy BibTeX to clipboard"
+        aria-label="Copy BibTeX">
+  <i class="btn-icon fas fa-copy" aria-hidden="true"></i><span>BibTeX</span>
+</button>
 {{ end }}
 {{ with $page.Params.url_code }}
   {{ $resource := $page.Resources.GetMatch . }}

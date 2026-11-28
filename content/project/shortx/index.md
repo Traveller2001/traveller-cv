@@ -24,6 +24,13 @@ links:
     url: 'https://github.com/icip-cas/ShortX'
 
 image:
-  caption: 'Award'
+  caption: ''
   focal_point: Smart
 ---
+
+## Project Overview
+**ShortX** is a unified, modular pruning toolkit designed for efficient compression of Large Language Models (LLMs) and Multimodal Large Language Models (MLLMs).
+
+## Included Methods
+- **ShortGPT (*ACL Findings 2025*)**: Quantifies layer redundancy in Transformers via Block Influence (BI) and prunes ineffective layers with minimal accuracy loss.
+- **ShortV (*ICCV 2025*)**: Training-free visual token freezing across ineffective MLLM layers via Layer Contribution (LC), cutting visual FLOPs by up to 50%.
